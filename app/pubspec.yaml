@@ -27,6 +27,7 @@ dependencies:
   enough_convert: ^1.7.1
   markdown: ^7.4.0
   app_links: ^7.2.2
+  llamadart: ^0.27.1
   win32_registry: ^3.0.3
 
 dev_dependencies:
@@ -39,6 +40,7 @@ flutter:
   assets:
     - assets/glossary/
     - assets/icon/
+    - assets/wordlist/
 
 # 本地测试（Linux）用系统自带的 SQLite；Windows 打包时由 sqlite3 包自动下载官方预编译库
 hooks:
@@ -49,3 +51,10 @@ hooks:
         default: sqlite3
       name:
         linux: /usr/lib/x86_64-linux-gnu/libsqlite3.so.0
+    # 本地大模型（llama.cpp）：Windows 带 CPU 和 Vulkan（显卡）两种后端，Linux 测试只要 CPU
+    llamadart:
+      llamadart_native_runtimes: [llama_cpp]
+      llamadart_native_backends:
+        platforms:
+          windows-x64: [cpu, vulkan]
+          linux-x64: [cpu]

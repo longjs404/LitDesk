@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' show Row;
 
+import 'authors.dart';
 import 'db.dart';
 import 'endnote.dart';
 import 'mdnotes.dart';
@@ -70,15 +71,17 @@ class SyncResult {
 }
 
 class Syncer {
-  Syncer(this.db, this.lib, {this.snapshotPath, Progress? progress, PdfExtractor? pdf, this.shouldStop})
+  Syncer(this.db, this.lib, {this.snapshotPath, Progress? progress, PdfExtractor? pdf, PdfEdgeReader? pdfEdge, this.shouldStop})
     : progress = progress ?? ((_, _, _, [_ = '']) {}),
-      pdf = pdf ?? ((path) => extractPdf(path));
+      pdf = pdf ?? ((path) => extractPdf(path)),
+      pdfEdge = pdfEdge ?? ((path) => pdfEdgeText(path));
 
   final LitDb db;
   final LibrarySettings lib;
   final String? snapshotPath;
   final Progress progress;
   final PdfExtractor pdf;
+  final PdfEdgeReader pdfEdge;
   final bool Function()? shouldStop;
   final result = SyncResult();
   final Set<String> changed = {};
@@ -111,6 +114,15 @@ class Syncer {
       db.tx(() => _papers(data));
       db.tx(() => _attachments(data));
       await _index(full);
+      if (!(shouldStop?.call() ?? false)) {
+        progress('识别通讯作者', 0, 1);
+        result.stats['corr'] = await detectCorr(
+          db,
+          pdfEdge: lib.pdfMode == 'off' ? null : pdfEdge,
+          progress: (done, total, detail) => progress('识别通讯作者', done, total, detail),
+          shouldStop: shouldStop,
+        );
+      }
       db.tx(() {
         db.exec('delete from issues');
         for (final i in result.issues) {
@@ -333,7 +345,7 @@ class Syncer {
         }
         seenPaths.putIfAbsent(rel.replaceAll('\\', '/').toLowerCase(), () => []).add(uid);
         var present = false;
-        int? size, mtime;
+        int? size, mtime, ctime;
         try {
           final f = File(abs);
           if (f.existsSync()) {
@@ -341,6 +353,9 @@ class Syncer {
             present = true;
             size = st.size;
             mtime = st.modified.millisecondsSinceEpoch;
+            // Windows 上 changed 是文件的创建时间：md 笔记的创建时间近似“读完的时间”（阅读看板用）
+            final c = st.changed.millisecondsSinceEpoch;
+            ctime = c > 0 && c < mtime ? c : mtime;
           }
         } catch (_) {}
         if (!present && rootOk) {
@@ -353,11 +368,12 @@ class Syncer {
           });
         }
         db.exec(
-          'insert into attachments(paper_uid, rel_path, kind, pos, abs_path, present, size, mtime, status) '
-          'values(?,?,?,?,?,?,?,?,?) on conflict(paper_uid, rel_path) do update set kind=excluded.kind, '
+          'insert into attachments(paper_uid, rel_path, kind, pos, abs_path, present, size, mtime, ctime, status) '
+          'values(?,?,?,?,?,?,?,?,?,?) on conflict(paper_uid, rel_path) do update set kind=excluded.kind, '
           'pos=excluded.pos, abs_path=excluded.abs_path, present=excluded.present, size=excluded.size, '
-          "mtime=excluded.mtime, status=case when excluded.present=0 then 'missing' else status end",
-          [uid, rel, kind, pos, abs, present ? 1 : 0, size, mtime, present ? '' : 'missing'],
+          'mtime=excluded.mtime, ctime=coalesce(min(attachments.ctime, excluded.ctime), excluded.ctime, attachments.ctime), '
+          "status=case when excluded.present=0 then 'missing' else status end",
+          [uid, rel, kind, pos, abs, present ? 1 : 0, size, mtime, ctime, present ? '' : 'missing'],
         );
         keep.add(rel);
       }

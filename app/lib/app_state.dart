@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 
+import 'core/authors.dart';
 import 'core/compare/export.dart';
 import 'core/compare/model.dart';
 import 'core/compare/service.dart';
@@ -16,10 +17,16 @@ import 'core/linkage.dart';
 import 'core/llm/client.dart';
 import 'core/llm/service.dart';
 import 'core/paths.dart';
+import 'core/plan.dart';
+import 'core/reviewme.dart';
 import 'core/secrets.dart';
 import 'core/settings.dart';
 import 'core/sync.dart';
 import 'core/util.dart';
+import 'core/wordlist/dictionary.dart';
+import 'core/wordlist/lists.dart';
+import 'core/wordlist/select.dart';
+import 'local_model_manager.dart';
 import 'platform/links.dart';
 import 'ui/common.dart';
 import 'version.dart';
@@ -31,7 +38,7 @@ Future<List<SeedTable>> loadBundledGlossary() async {
   return [for (final n in names) SeedTable(p.basenameWithoutExtension(n), await rootBundle.loadString(n))];
 }
 
-enum NavPage { library, search, compare, settings }
+enum NavPage { library, search, compare, plan, stats, words, settings }
 
 class SyncStatus {
   const SyncStatus({this.running = false, this.stage = '', this.done = 0, this.total = 0, this.detail = ''});
@@ -45,7 +52,8 @@ class SyncStatus {
 
 class AppState extends ChangeNotifier {
   AppState._(this.paths, this.settings, this.secrets, this.db) {
-    llm = LlmService(settings, secrets);
+    local = LocalModelManager(settings, p.join(paths.home, 'models'));
+    llm = LlmService(settings, secrets, local: local);
     compare = CompareService(db, discussions: (p) => rn.discussionsOf(p));
   }
 
@@ -55,6 +63,7 @@ class AppState extends ChangeNotifier {
   final LitDb db;
   late final LlmService llm;
   late final CompareService compare;
+  late final LocalModelManager local;
 
   static Future<AppState> create({AppPaths? at}) async {
     final paths = at ?? await AppPaths.resolve();
@@ -75,6 +84,8 @@ class AppState extends ChangeNotifier {
   int? openComparisonId;
   String? openComparisonTab;
   String? pendingSearch;
+  String? statsTab;
+  String? openWordListId;
 
   void go(NavPage p) {
     page = p;
@@ -97,6 +108,18 @@ class AppState extends ChangeNotifier {
   void openSearch(String q) {
     pendingSearch = q;
     page = NavPage.search;
+    notifyListeners();
+  }
+
+  void openStats([String? tab]) {
+    statsTab = tab;
+    page = NavPage.stats;
+    notifyListeners();
+  }
+
+  void openWordList(String? listId) {
+    openWordListId = listId;
+    page = NavPage.words;
     notifyListeners();
   }
 
@@ -181,6 +204,7 @@ class AppState extends ChangeNotifier {
       );
       final r = await s.run(full: full);
       lastSyncStats = r.stats;
+      syncPlanWithReadnum(db);
       reloadPapers();
       _afterSync(s);
       return true;
@@ -257,6 +281,7 @@ class AppState extends ChangeNotifier {
       }
     }
     if (Platform.isWindows && settings.linkage['register_links'] != false) registerUrlScheme();
+    local.maybeAutoInstall();
     _timer = Timer.periodic(const Duration(seconds: 60), (_) => tick());
     tick();
     if (settings.library['auto_sync'] != false && libraryExists) await runSync();
@@ -305,6 +330,12 @@ class AppState extends ChangeNotifier {
         }
       case 'search':
         openSearch(r.params['q'] ?? '');
+      case 'plan':
+        go(NavPage.plan);
+      case 'stats':
+        openStats(r.params['tab']);
+      case 'words':
+        openWordList(r.params['list']);
       default:
         toast('不认识的链接：$url', error: true);
     }
@@ -367,6 +398,69 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// 一个问题发到 ResearchNote 的待问（下次和这个人开会时会带出来）。
+  String sendQuestion(String question, {String person = '', List<PaperRef> refs = const [], String link = '', String note = ''}) => hub!.send(
+    to: 'researchnote',
+    kind: 'question',
+    title: question,
+    text: note,
+    refs: refs,
+    link: link,
+    extra: {'person': person},
+  );
+
+  /// 阅读计划的一项发给 ReviewMe 成为待办（先进 ReviewMe 的收件箱，确认后加入计划）。
+  String sendPlanTask(PlanItem it, {String period = 'week', String goal = ''}) {
+    final x = paper(it.uid);
+    final ref = x == null ? null : PaperRef.of(x);
+    final out = hub!.send(
+      to: 'reviewme',
+      kind: 'task',
+      title: '读：${it.shortName} ${clip(it.title, 40)}',
+      text: [if (it.note.isNotEmpty) it.note, if (x != null) x.tempCitation].join('\n'),
+      refs: [?ref],
+      link: ref == null ? '' : linkTo(linkAppId, 'paper', ref.linkParams),
+      extra: {'due': it.due, 'period': period, 'goal': goal},
+    );
+    markPlanSent(db, it.id);
+    notifyListeners();
+    return out;
+  }
+
+  ReviewMePlan? get reviewmePlan => ReviewMePlan.read(hub);
+
+  // ---------------------------------------------------------------- 作者
+  /// 人工指定或恢复自动识别（names 为 null）一篇文献的通讯作者。
+  Future<void> setPaperCorr(String uid, List<String>? names) async {
+    setManualCorr(db, uid, names);
+    if (names == null) await detectCorr(db, uids: [uid]);
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- 生词表
+  WordResources? _words;
+  Future<WordResources>? _wordsLoading;
+
+  /// 词典（约 2 MB，压缩）和术语表第一次用到时才读。
+  Future<WordResources> wordResources() async {
+    if (_words != null) return _words!;
+    _wordsLoading ??= () async {
+      final bytes = (await rootBundle.load('assets/wordlist/dict_en_zh.tsv.gz')).buffer.asUint8List();
+      final dic = await OfflineDictionary.fromGzip(bytes);
+      final gl = parseGlossaryJson(await rootBundle.loadString('assets/wordlist/glossary.json'));
+      return _words = WordResources(dic, gl);
+    }();
+    return _wordsLoading!;
+  }
+
+  HydroWords get hydroWords => HydroWords.read(hub);
+
+  List<String> sendWords(WordList w, {List<WordItem>? only}) {
+    final out = sendWordList(hub!, db, w, only: only);
+    notifyListeners();
+    return out;
+  }
+
   // ---------------------------------------------------------------- 大模型
   LlmRunner get llmRunner => (system, user) => llm.run(system, user);
 
@@ -389,6 +483,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
+    local.dispose();
     db.close();
     super.dispose();
   }

@@ -6,7 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'util.dart';
 
 /// LitDesk 自己的数据库（litdesk.db）。EndNote 只读，所有写入都在这里。
-const schemaVersion = 1;
+const schemaVersion = 2;
 
 const _schema = '''
 create table if not exists meta(key text primary key, value text);
@@ -62,6 +62,29 @@ create table if not exists paper_sets(id integer primary key, name text not null
 create table if not exists comparison_history(
   id integer primary key, comparison_id integer not null, at text not null, what text not null, snapshot text not null
 );
+create table if not exists paper_corr(
+  paper_uid text primary key, names text not null default '[]', basis text not null default '',
+  evidence text not null default '', updated text
+);
+create table if not exists corr_cache(
+  attachment_id integer primary key, sig text not null default '', names text not null default '[]',
+  evidence text not null default ''
+);
+create table if not exists author_alias(alias_key text primary key, canonical_key text not null, canonical_name text not null default '');
+create table if not exists author_distinct(a text not null, b text not null, created text, primary key(a, b));
+create table if not exists plan_lists(id integer primary key, name text not null unique, ord integer not null default 0, created text);
+create table if not exists plan_items(
+  id integer primary key, list_id integer not null, paper_uid text not null, status text not null default '待读',
+  priority integer not null default 2, due text not null default '', note text not null default '',
+  ord integer not null default 0, added text, started text not null default '', finished text not null default '',
+  reviewme_sent text not null default '', unique(list_id, paper_uid)
+);
+create index if not exists plan_items_paper on plan_items(paper_uid);
+create table if not exists word_lists(
+  list_id text primary key, name text not null, scope text not null default '{}', level integer not null default 2,
+  items text not null default '[]', refs text not null default '[]', stats text not null default '{}',
+  created text, updated text, sent text not null default ''
+);
 ''';
 
 class LitDb {
@@ -77,6 +100,7 @@ class LitDb {
     db.execute('pragma busy_timeout=5000');
     db.execute('pragma foreign_keys=off');
     db.execute(_schema);
+    _migrate(db);
     db.execute(
       "insert into meta(key, value) values('schema', ?) on conflict(key) do update set value=excluded.value",
       ['$schemaVersion'],
@@ -87,7 +111,14 @@ class LitDb {
   static LitDb memory() {
     final db = sqlite3.openInMemory();
     db.execute(_schema);
+    _migrate(db);
     return LitDb._(db, ':memory:');
+  }
+
+  /// 旧库补列（create table if not exists 不会给已有的表加列）。
+  static void _migrate(Database db) {
+    final cols = {for (final r in db.select('pragma table_info(attachments)')) r['name'] as String};
+    if (!cols.contains('ctime')) db.execute('alter table attachments add column ctime integer');
   }
 
   void close() => db.close();

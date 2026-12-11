@@ -6,10 +6,9 @@ import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../core/endnote.dart';
-import '../core/import_v1.dart';
 import '../core/llm/client.dart';
+import '../core/llm/local_model.dart';
 import '../core/llm/providers.dart';
-import '../core/paths.dart';
 import '../core/util.dart';
 import '../version.dart';
 import 'common.dart';
@@ -45,14 +44,6 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  late final TextEditingController v1 = TextEditingController(text: AppPaths.v1DbCandidates().firstOrNull ?? '');
-
-  @override
-  void dispose() {
-    v1.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -199,6 +190,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ],
             ),
+            // ---------------------------------------------------------- 本地模型
+            const SectionTitle('本地模型（大模型不可用时兜底）', padding: EdgeInsets.fromLTRB(0, 28, 0, 6)),
+            const LocalModelSection(),
             // ---------------------------------------------------------- 联动
             const SectionTitle('联动 ResearchNote、HydroSpeak、ReviewMe', padding: EdgeInsets.fromLTRB(0, 28, 0, 6)),
             SwitchListTile(
@@ -261,45 +255,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   onChanged: (v) => app.setSetting('linkage', 'register_links', v),
                 ),
             ],
-            // ---------------------------------------------------------- 1.0
-            const SectionTitle('导入 LitDesk 1.0 的数据', padding: EdgeInsets.fromLTRB(0, 28, 0, 6)),
-            Text('导入 1.0 保存的文献组、文献矩阵（变成对比）、摘要译文和“不发送给 API”标记。1.0 的数据只读不改，可以重复导入。先同步一次文献库再导入。',
-                style: th.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(child: TextField(controller: v1, decoration: const InputDecoration(labelText: '1.0 的数据库 litdesk.db'))),
-                TextButton(
-                  onPressed: () async {
-                    final f = await FilePicker.pickFile(dialogTitle: '选择 LitDesk 1.0 的 litdesk.db', type: FileType.custom, allowedExtensions: ['db']);
-                    if (f?.path != null) setState(() => v1.text = f!.path!);
-                  },
-                  child: const Text('选择'),
-                ),
-                FilledButton.tonal(
-                  onPressed: app.papers.isEmpty
-                      ? null
-                      : () {
-                          try {
-                            final r = importV1(app.db, v1.text.trim());
-                            app.reloadPapers();
-                            setState(() {});
-                            showDialog<void>(
-                              context: context,
-                              builder: (c) => AlertDialog(
-                                title: const Text('导入完成'),
-                                content: Text([r.summary, ...r.notes].join('\n')),
-                                actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('好'))],
-                              ),
-                            );
-                          } catch (e) {
-                            toast('$e', error: true);
-                          }
-                        },
-                  child: const Text('导入'),
-                ),
-              ],
-            ),
             // ---------------------------------------------------------- 外观与关于
             const SectionTitle('外观', padding: EdgeInsets.fromLTRB(0, 28, 0, 6)),
             SegmentedButton<String>(
@@ -532,6 +487,161 @@ class _ProviderTileState extends State<_ProviderTile> {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+/// 本地模型：状态、下载进度、暂停、删除、换模型、试一句。
+class LocalModelSection extends StatefulWidget {
+  const LocalModelSection({super.key});
+
+  @override
+  State<LocalModelSection> createState() => _LocalModelSectionState();
+}
+
+class _LocalModelSectionState extends State<LocalModelSection> {
+  bool testing = false;
+  String testResult = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.read<AppState>();
+    final lm = app.local;
+    final th = Theme.of(context);
+    final cs = th.colorScheme;
+    return ListenableBuilder(
+      listenable: lm,
+      builder: (context, _) {
+        final spec = lm.spec;
+        final status = lm.downloading
+            ? '正在下载 ${spec.name}：${lm.progress?.text ?? ''}'
+            : lm.installed
+            ? '${spec.name} 已安装${lm.device.isEmpty ? '' : '，${lm.device}'}${lm.enabled ? '' : '（已停用）'}'
+            : lm.partialBytes > 0
+            ? '${spec.name} 下载了一部分（${(lm.partialBytes / 1048576).toStringAsFixed(0)} MB），可以接着下'
+            : '还没有下载';
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '联网的大模型都没填、连不上或出错时，用本机的模型完成对比归纳、翻译等任务，文献内容不出本机。'
+              '模型来自 Hugging Face（先走国内镜像 hf-mirror.com），由 llama.cpp 运行，有显卡时自动用显卡。',
+              style: th.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  lm.installed ? Icons.check_circle : lm.downloading ? Icons.downloading : Icons.cloud_download_outlined,
+                  size: 18,
+                  color: lm.installed ? const Color(0xFF2E7D32) : cs.primary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(child: Text(status, style: th.textTheme.bodyMedium)),
+              ],
+            ),
+            if (lm.downloading) ...[
+              const SizedBox(height: 6),
+              LinearProgressIndicator(value: lm.progress?.fraction),
+              if ((lm.progress?.source ?? '').isNotEmpty)
+                Padding(padding: const EdgeInsets.only(top: 2), child: Text('来源：${lm.progress!.source}', style: th.textTheme.bodySmall)),
+            ],
+            if (lm.error.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(lm.error, style: th.textTheme.bodySmall?.copyWith(color: cs.error), maxLines: 6, overflow: TextOverflow.ellipsis),
+              ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (lm.downloading)
+                  OutlinedButton.icon(onPressed: lm.cancel, icon: const Icon(Icons.pause, size: 18), label: const Text('暂停'))
+                else if (!lm.installed)
+                  FilledButton.icon(
+                    onPressed: () => lm.download(),
+                    icon: const Icon(Icons.download, size: 18),
+                    label: Text(lm.partialBytes > 0 ? '继续下载' : '下载（约 ${(spec.sizeMb / 1024).toStringAsFixed(1)} GB）'),
+                  ),
+                if (lm.installed && !lm.downloading)
+                  FilledButton.tonalIcon(
+                    onPressed: testing
+                        ? null
+                        : () async {
+                            setState(() {
+                              testing = true;
+                              testResult = '';
+                            });
+                            try {
+                              final (out, dev, t) = await lm.test();
+                              testResult = '（${dev.isEmpty ? '本机' : dev}，${(t.inMilliseconds / 1000).toStringAsFixed(1)} 秒）$out';
+                            } catch (e) {
+                              testResult = '没有跑通：$e';
+                            }
+                            if (mounted) setState(() => testing = false);
+                          },
+                    icon: testing ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow, size: 18),
+                    label: Text(testing ? '第一次要加载模型，稍等…' : '试一句'),
+                  ),
+                if ((lm.installed || lm.partialBytes > 0) && !lm.downloading)
+                  TextButton(
+                    onPressed: () async {
+                      if (await confirm(context, '删除本地模型', '删除 ${spec.name} 的模型文件，释放约 ${(spec.sizeMb / 1024).toStringAsFixed(1)} GB 硬盘空间。以后可以重新下载。', ok: '删除', danger: true)) {
+                        await lm.delete();
+                      }
+                    },
+                    child: const Text('删除模型文件'),
+                  ),
+              ],
+            ),
+            if (testResult.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: SelectableText(testResult, style: th.textTheme.bodySmall)),
+            const SizedBox(height: 8),
+            Text('模型', style: th.textTheme.labelLarge),
+            RadioGroup<String>(
+              groupValue: spec.id,
+              onChanged: (v) {
+                if (v != null && !lm.downloading) lm.switchModel(v);
+              },
+              child: Column(
+                children: [
+                  for (final m in localModels)
+                    RadioListTile<String>(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      value: m.id,
+                      enabled: !lm.downloading,
+                      title: Text('${m.name}（约 ${(m.sizeMb / 1024).toStringAsFixed(1)} GB）'),
+                      subtitle: Text(m.note),
+                    ),
+                ],
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('大模型不可用时用本地模型'),
+              value: lm.enabled,
+              onChanged: lm.setEnabled,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('启动时自动下载'),
+              subtitle: const Text('没有模型文件时在后台下载，可以随时暂停，下次启动接着下'),
+              value: lm.autoInstall,
+              onChanged: lm.setAutoInstall,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('用显卡加速'),
+              subtitle: const Text('显卡驱动有问题时会自动退回 CPU'),
+              value: lm.useGpu,
+              onChanged: (v) => lm.setGpu(v),
+            ),
+          ],
+        );
+      },
     );
   }
 }
