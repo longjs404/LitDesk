@@ -2,7 +2,8 @@ name: 测试与打包
 
 on:
   push:
-    branches: [main]
+    # claude/** 分支只测试和编译，不发布；main 和 v* 标签才发布到 Releases
+    branches: [main, 'claude/**']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
