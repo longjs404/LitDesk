@@ -1,0 +1,117 @@
+{
+  "note": "测试用的合成文献库（虚构的题录、笔记和 PDF，不是真实论文）。tools/make_fixture_pdfs.py 按这里的内容生成 PDF；测试里按这里的内容生成 .enl 和 md。",
+  "records": [
+    {
+      "title": "Evaluation of IMERG and ERA5 precipitation over the Tibetan Plateau against dense rain gauges",
+      "author": "Zhang, Wei\rLiu, Xin\rChen, Deliang",
+      "year": "2021", "secondary_title": "Journal of Hydrology", "electronic_resource_number": "10.0000/test.2021.001",
+      "abstract": "Satellite and reanalysis precipitation products are widely used over the Tibetan Plateau, but their accuracy remains uncertain. We evaluate IMERG and ERA5 against 120 rain gauges from 2001 to 2018. IMERG shows a correlation coefficient (CC) of 0.62 and a bias of -12%, while ERA5 overestimates precipitation by 35%. Both products perform worse over high-elevation regions.",
+      "label": "降水产品", "notes": "IMERG 在高原东南部较好，西部偏差大", "custom_3": "10301", "rating": "80",
+      "keywords": "precipitation\rIMERG\rERA5\rTibetan Plateau",
+      "md": "current",
+      "md_sections": {
+        "科学问题": "1. IMERG 和 ERA5 在青藏高原的降水精度如何？\n2. 误差随海拔和季节如何变化？",
+        "摘要": "卫星和再分析降水产品在青藏高原广泛使用，但精度仍不确定。本文用 120 个雨量站评估 IMERG 和 ERA5（2001–2018）。IMERG 的相关系数 CC 为 0.62，偏差为 -12%；ERA5 高估降水约 35%。两种产品在高海拔地区表现都较差。",
+        "研究亮点": "1. 使用了 120 个高密度雨量站。\n2. 按海拔分带评估误差。",
+        "研究不足": "1. 站点主要位于高原东部，西部站点稀疏。\n2. 没有评估降水相态（雨、雪）的误差。",
+        "结果": "IMERG 日尺度 CC = 0.62，RMSE = 3.1 mm/day，KGE = 0.55；ERA5 的 CC 为 0.58，偏差 +35%。海拔高于 4500 m 的站点误差明显增大。",
+        "讨论": "ERA5 的湿偏差可能来自模式对地形降水的过度触发。",
+        "数据和方法": "## 数据介绍\n\nIMERG Final Run V06（0.1°，逐日），ERA5 再分析（0.25°，逐时累积到逐日），中国气象局 120 个国家站雨量（2001–2018）。\n\n## 方法介绍\n\n点对格网比较，计算 CC、RMSE、相对偏差和 KGE，并按海拔分带统计。",
+        "研究区域": "青藏高原，海拔 2000–5500 m。",
+        "结论": "IMERG 整体优于 ERA5，但两者在高海拔区都需要订正。"
+      },
+      "pdf": true
+    },
+    {
+      "title": "Permafrost degradation increases winter baseflow in the source region of the Yellow River",
+      "author": "Ma, Qiang\rJin, Hui-Jun",
+      "year": "2019", "secondary_title": "Advances in Climate Change Research", "electronic_resource_number": "https://doi.org/10.0000/test.2019.002",
+      "abstract": "Permafrost degradation alters runoff generation in cold regions. Using streamflow records from 1960 to 2015, we show that winter baseflow increased by 0.6 mm per decade. The VIC model reproduces the monthly streamflow with a Nash-Sutcliffe efficiency (NSE) of 0.78.",
+      "label": "冻土径流", "notes": "冻土退化对源区径流有影响，但影响有限", "custom_3": "10201", "rating": "60",
+      "author_address": "Ma, Q (corresponding author), Chinese Acad Sci, Lanzhou 730000, Peoples R China.",
+      "md": "current",
+      "md_sections": {
+        "科学问题": "1. 多年冻土退化如何改变寒区流域的冬季基流？",
+        "摘要": "多年冻土退化改变了寒区的产流过程。利用 1960–2015 年的径流记录，发现冬季基流每十年增加 0.6 mm。VIC 模型模拟月径流的纳什效率系数 NSE 为 0.78。",
+        "研究不足": "1. 站点稀疏，观测记录较短。\n2. 冻土分布图的分辨率较粗（1 km）。",
+        "结果": "冬季基流以 0.6 mm/decade 的速率增加；活动层厚度每增加 10 cm，冬季基流增加约 3%。",
+        "数据和方法": "## 数据介绍\n\nERA5 再分析与唐乃亥水文站观测（1960–2015），1 km 冻土分布图。\n\n## 方法介绍\n\nBudyko 框架下的归因分析，并用 VIC 模型（0.25°）做情景模拟。",
+        "研究区域": "黄河源区，唐乃亥站以上流域。",
+        "结论": "活动层增厚使冷季径流增加，但对年径流的影响有限。"
+      },
+      "pdf": true, "tag": true
+    },
+    {
+      "title": "Development of a land surface model with coupled snow and frozen soil physics",
+      "author": "Wang, Lei\rZhou, Jing",
+      "year": "2017", "secondary_title": "Water Resources Research", "electronic_resource_number": "10.0000/test.2017.003",
+      "abstract": "We develop a land surface model with an enthalpy-based frozen soil scheme coupled to a multilayer snow model. Evaluated in five cold-region basins from 1982 to 2012, the new scheme improves daily streamflow simulation, with NSE increasing from 0.71 to 0.82.",
+      "label": "陆面模型", "notes": "", "custom_3": "10002-粗",
+      "md": "early",
+      "md_sections": {
+        "Summary": "该文开发了耦合积雪与冻土的陆面模型，五个寒区流域的日径流模拟 NSE 从 0.71 提高到 0.82。",
+        "Research Objective(s)": "从焓的角度开发冻土方案，改进寒区径流模拟。",
+        "Method(s)": "基于焓的冻土方案耦合多层积雪模型，在 VIC 框架下实现，空间分辨率 0.25°，逐日运行。",
+        "Evaluation": "五个流域 1982–2012 年日径流，NSE 0.82（原方案 0.71），KGE 0.76。",
+        "Conclusion": "新方案显著改进了融雪期和冻融期的径流模拟。",
+        "Notes(optional)": "1. 没有考虑土壤有机质。"
+      },
+      "pdf": false, "group": true
+    },
+    {
+      "title": "Deep learning downscaling of precipitation over complex terrain using ERA5-Land",
+      "author": "Li, Hua\rWang, Lei\rZhao, Yan",
+      "year": "2023", "secondary_title": "Geophysical Research Letters", "electronic_resource_number": "10.0000/test.2023.004",
+      "abstract": "We downscale ERA5-Land precipitation to 1 km over the Tibetan Plateau with a convolutional neural network. Compared with gauges from 2010 to 2020, the downscaled precipitation achieves CC of 0.85 and RMSE of 2.4 mm/day, outperforming bilinear interpolation.",
+      "label": "降水产品", "notes": "可以借鉴 CNN 结构做降尺度", "custom_3": "10355", "rating": "100",
+      "md": "current",
+      "md_sections": {
+        "科学问题": "1. 深度学习能否把再分析降水降尺度到 1 km 并保持精度？",
+        "摘要": "用卷积神经网络把 ERA5-Land 降水降尺度到 1 km。与 2010–2020 年雨量站相比，降尺度结果 CC 为 0.85，RMSE 为 2.4 mm/day，优于双线性插值。",
+        "研究亮点": "1. 引入地形因子作为辅助输入。\n2. 生成 1 km 逐日降水数据集。",
+        "研究不足": "1. 极端降水仍被低估。\n2. 没有给出不确定性估计。",
+        "结果": "CC = 0.85，RMSE = 2.4 mm/day，KGE = 0.79；双线性插值的 CC 为 0.71。极端降水（>50 mm/day）低估约 20%。",
+        "数据和方法": "## 数据介绍\n\nERA5-Land（0.1°，逐日），CMFD 驱动数据，SRTM 地形（90 m），2010–2020 年雨量站。\n\n## 方法介绍\n\n卷积神经网络（CNN）降尺度，与双线性插值和随机森林比较。",
+        "研究区域": "青藏高原东南部。",
+        "结论": "CNN 降尺度显著改进了复杂地形区的降水空间分布。"
+      },
+      "pdf": true
+    },
+    {
+      "title": "Glacier runoff contribution under climate warming in the upper Indus basin",
+      "author": "Khan, Asif\rImmerzeel, Walter",
+      "year": "2022", "secondary_title": "Nature Communications", "electronic_resource_number": "10.0000/test.2022.005",
+      "abstract": "Glacier melt is a major water source in the upper Indus basin. Using a glacio-hydrological model forced by ERA5 from 2000 to 2020, we estimate that glacier melt contributes 41% of annual runoff. The model reproduces daily discharge with an NSE of 0.74.",
+      "label": "冰川径流", "notes": "Times Cited: 12 Cited Reference Count: 40", "custom_3": "",
+      "md": "none", "pdf": true
+    },
+    {
+      "title": "Comparison of satellite precipitation products for flood simulation in a mountainous basin",
+      "author": "Chen, D.\rWu, Fang",
+      "year": "2018", "secondary_title": "Hydrology and Earth System Sciences", "electronic_resource_number": "10.0000/test.2018.006",
+      "abstract": "We compare IMERG, TRMM 3B42 and CMORPH for flood simulation with the SWAT model from 2008 to 2016. IMERG-driven simulations perform best with NSE of 0.74, while CMORPH underestimates peak flows.",
+      "label": "降水产品", "notes": "", "custom_3": "10120",
+      "md": "current",
+      "md_sections": {
+        "科学问题": "1. 不同卫星降水产品驱动 SWAT 模型模拟洪水的效果有何差异？",
+        "摘要": "比较 IMERG、TRMM 3B42 和 CMORPH 驱动 SWAT 模型的洪水模拟（2008–2016）。IMERG 驱动的模拟最好，NSE 为 0.74；CMORPH 低估洪峰。",
+        "研究不足": "1. 只研究了一个流域。\n2. 没有对卫星降水做偏差订正。",
+        "结果": "IMERG 驱动 NSE = 0.74，TRMM 为 0.68，CMORPH 为 0.52；CMORPH 洪峰低估 30%。",
+        "数据和方法": "## 数据介绍\n\nIMERG（0.1°）、TRMM 3B42（0.25°）、CMORPH（0.25°），逐日；水文站流量。\n\n## 方法介绍\n\nSWAT 模型，用站点降水率定后替换为卫星降水驱动。",
+        "研究区域": "雅鲁藏布江支流拉萨河流域。",
+        "结论": "IMERG 适合山区洪水模拟，CMORPH 需要订正。"
+      },
+      "pdf": false
+    },
+    {
+      "title": "An unread paper about aerosol and precipitation",
+      "author": "Zhao, Y.", "year": "2024", "secondary_title": "Nature",
+      "electronic_resource_number": "", "abstract": "Aerosols invigorate convection and change rainfall.",
+      "custom_3": "", "md": "missing", "pdf": false
+    },
+    {
+      "title": "A trashed record", "author": "Nobody", "year": "2000", "trash_state": "1", "custom_3": "10999",
+      "md": "none", "pdf": false
+    }
+  ]
+}
