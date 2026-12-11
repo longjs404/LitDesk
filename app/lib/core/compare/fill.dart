@@ -11,6 +11,9 @@ import 'texts.dart';
 /// 离线填表：不调用模型，按栏目从 md 要点、摘要、Notes、PDF 正文里摘录或用规则提取，每一格都记下依据。
 
 const _termKind = {'area': '区域', 'data': '数据', 'method': '方法'};
+
+/// 这些词表里归在“方法”下的其实是评价指标，已经有“评价指标与数值”一栏，方法栏里不再列。
+const _metricTerms = {'效率系数', '误差指标'};
 const _mdSection = {
   'area': ['area'],
   'data': ['data', 'data_method'],
@@ -119,7 +122,10 @@ class OfflineFiller {
     final ev = <Evidence>[];
     final notes = <String>[];
     if (_termKind.containsKey(rule)) {
-      final hits = terms(t, _termKind[rule]!);
+      final hits = [
+        for (final h in terms(t, _termKind[rule]!))
+          if (rule != 'method' || !_metricTerms.contains(h.term.term)) h,
+      ];
       if (hits.isNotEmpty) {
         vals.add(hits.take(5).map((h) => h.display).join('；'));
         notes.add('词表术语（${_termKind[rule]}）');

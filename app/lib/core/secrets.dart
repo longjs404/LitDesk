@@ -20,13 +20,14 @@ class MemorySecrets implements Secrets {
   Future<void> set(String key, String value) async => value.isEmpty ? _m.remove(key) : _m[key] = value;
 }
 
-/// 系统凭据存储；不可用时（例如没有钥匙串的 Linux）退回到数据目录里的一个文件（只做了简单混淆）。
+/// 系统凭据存储；不可用时退回到数据目录里的一个文件（只做了简单混淆）。
+/// Linux 只用于开发和测试，直接用文件：没有钥匙串服务时 libsecret 插件会让进程直接崩溃，Dart 这边捕获不到。
 class DeviceSecrets implements Secrets {
   DeviceSecrets(this.home);
 
   final String home;
   final _store = const FlutterSecureStorage();
-  bool _fallback = false;
+  bool _fallback = Platform.isLinux;
 
   File get _file => File(p.join(home, 'secrets.bin'));
 

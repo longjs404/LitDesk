@@ -213,6 +213,7 @@ class TrendValue {
 
 List<TrendValue> extractTrends(PaperTexts t) {
   final out = <TrendValue>[];
+  final seen = <String>{};
   final en = RegExp(
     r'([+\-−]?\d+(?:\.\d+)?)\s*(mm|°C|℃|K|%|m)\s*(?:/|per|\s)\s*(decade|10\s*(?:a|yr|years?)|yr|year|a)\b',
     caseSensitive: false,
@@ -224,13 +225,15 @@ List<TrendValue> extractTrends(PaperTexts t) {
       if (v == null) continue;
       var per = m.group(3)!.toLowerCase();
       per = per.startsWith('dec') || per.startsWith('10') ? '10a' : 'a';
-      out.add(TrendValue(v, m.group(2)!.replaceAll('℃', '°C'), per, Found(m.group(0)!, c, m.start, m.end, sentence: sentenceAt(c.text, m.start, m.end))));
+      final tv = TrendValue(v, m.group(2)!.replaceAll('℃', '°C'), per, Found(m.group(0)!, c, m.start, m.end, sentence: sentenceAt(c.text, m.start, m.end)));
+      if (seen.add(tv.display)) out.add(tv);
     }
     for (final m in zh.allMatches(c.text)) {
       final v = _num(m.group(3)!);
       if (v == null) continue;
       final sign = (m.group(2) == '减少' || m.group(2) == '下降' || m.group(2) == '降低') ? -1 : 1;
-      out.add(TrendValue(sign * v, m.group(4)!.replaceAll('℃', '°C'), '10a', Found(m.group(0)!, c, m.start, m.end, sentence: sentenceAt(c.text, m.start, m.end))));
+      final tv = TrendValue(sign * v, m.group(4)!.replaceAll('℃', '°C'), '10a', Found(m.group(0)!, c, m.start, m.end, sentence: sentenceAt(c.text, m.start, m.end)));
+      if (seen.add(tv.display)) out.add(tv);
     }
   }
   return out;
