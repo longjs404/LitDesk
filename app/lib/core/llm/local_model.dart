@@ -35,14 +35,14 @@ const localModels = [
     name: 'Qwen3.5-4B',
     sizeMb: 2800,
     sources: [('unsloth/Qwen3.5-4B-GGUF', 'Qwen3.5-4B-Q4_K_M.gguf'), ('bartowski/Qwen_Qwen3.5-4B-GGUF', 'Qwen_Qwen3.5-4B-Q4_K_M.gguf')],
-    note: '默认。中英文都好，能读较长的文献片段。约 2.8 GB，运行时占 4 GB 左右内存。',
+    note: '默认。中英文都好，能读较长的文献片段，运行时占 4 GB 左右内存。',
   ),
   LocalModelSpec(
     id: 'qwen3.5-2b-q4km',
     name: 'Qwen3.5-2B',
     sizeMb: 1300,
     sources: [('unsloth/Qwen3.5-2B-GGUF', 'Qwen3.5-2B-Q4_K_M.gguf'), ('lmstudio-community/Qwen3.5-2B-GGUF', 'Qwen3.5-2B-Q4_K_M.gguf')],
-    note: '轻量。电脑内存小于 8 GB 时选它，归纳质量比 4B 差一些。约 1.3 GB。',
+    note: '轻量。电脑内存小于 8 GB 时选它，归纳质量比 4B 差一些。',
   ),
 ];
 

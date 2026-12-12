@@ -2,7 +2,7 @@ name: litdesk
 description: "LitDesk 文献工作台：以 EndNote 库为基础的文献阅读、检索和横向对比"
 publish_to: 'none'
 
-version: 2.0.0
+version: 2.1.0
 
 environment:
   sdk: ^3.14.0
