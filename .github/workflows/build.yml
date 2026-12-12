@@ -41,6 +41,12 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+      # flutter-action 没命中缓存时要用 unzip 解压 Flutter SDK，新版 Windows 镜像的 Git Bash 里不再带 unzip
+      - name: 准备 unzip
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress | Out-Null }
+          (Get-Command unzip -ErrorAction Stop).Source
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
