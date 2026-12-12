@@ -4,15 +4,20 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
+import '../core/authors.dart';
 import '../core/compare/store.dart';
 import '../core/compare/texts.dart';
 import '../core/db.dart';
 import '../core/linkage.dart';
 import '../core/mdnotes.dart';
+import '../core/plan.dart';
 import '../core/translate.dart';
 import '../core/util.dart';
+import '../core/wordlist/lists.dart';
 import 'common.dart';
 import 'markdown_view.dart';
+import 'plan_page.dart' show addToPlanDialog;
+import 'words_page.dart' show generateWordList;
 
 /// 在对话框里看一篇文献（对比工作台里点依据时用，不离开当前对比）。
 Future<void> showPaperDialog(BuildContext context, String uid, {int? focusChunkId, List<String> highlight = const []}) => showDialog(
@@ -128,6 +133,7 @@ class _PaperDetailState extends State<PaperDetail> {
           SelectableText(paper.title, style: th.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           SelectableText(authors, style: th.textTheme.bodyMedium),
+          _corrLine(app, paper),
           const SizedBox(height: 2),
           Text(venue, style: th.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           const SizedBox(height: 6),
@@ -143,6 +149,14 @@ class _PaperDetailState extends State<PaperDetail> {
               for (final g in paper.enTags.take(4)) Pill(g, icon: Icons.sell_outlined, color: cs.secondary),
               if (paper.noApi) Pill('不发送给 API', color: cs.error, icon: Icons.block),
               if (paper.doi.isNotEmpty) Pill('DOI ${paper.doi}', icon: Icons.link, color: cs.primary, onTap: () => openUrl('https://doi.org/${paper.doi}'), tooltip: '在浏览器打开'),
+              for (final it in planItemsForPaper(app.db, paper.uid))
+                Pill(
+                  '${it.listName} · ${it.status}${it.due.isEmpty ? '' : ' · 截止 ${it.due.substring(5)}'}',
+                  icon: Icons.view_kanban_outlined,
+                  color: it.overdue ? cs.error : cs.tertiary,
+                  tooltip: '阅读计划，点击打开',
+                  onTap: () => app.go(NavPage.plan),
+                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -160,6 +174,16 @@ class _PaperDetailState extends State<PaperDetail> {
                   icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
                   label: const Text('读 PDF'),
                 ),
+              OutlinedButton.icon(
+                onPressed: () => addToPlanDialog(context, [paper.uid]),
+                icon: const Icon(Icons.playlist_add, size: 18),
+                label: const Text('加入阅读计划'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => generateWordList(context, WordListScope.paper(paper)),
+                icon: const Icon(Icons.translate, size: 18),
+                label: const Text('生词表'),
+              ),
               MenuAnchor(
                 builder: (context, ctl, _) => OutlinedButton.icon(
                   onPressed: () => ctl.isOpen ? ctl.close() : ctl.open(),
@@ -176,6 +200,11 @@ class _PaperDetailState extends State<PaperDetail> {
                     leadingIcon: const Icon(Icons.record_voice_over_outlined),
                     onPressed: () => openUrl(linkTo('hydrospeak', 'paper', {if (paper.enlId != null) 'enl': '${paper.enlId}', if (paper.doi.isNotEmpty) 'doi': paper.doi})),
                     child: const Text('在 HydroSpeak 精读'),
+                  ),
+                  MenuItemButton(
+                    leadingIcon: const Icon(Icons.contact_support_outlined),
+                    onPressed: app.hub == null ? null : () => _askQuestion(app, paper),
+                    child: Text(app.canSend('researchnote', 'question') ? '记成要问的问题（ResearchNote 待问）' : '记成要问的问题（需要 ResearchNote 1.4）'),
                   ),
                   MenuItemButton(
                     leadingIcon: const Icon(Icons.event_note_outlined),
@@ -210,6 +239,145 @@ class _PaperDetailState extends State<PaperDetail> {
         ],
       ),
     );
+  }
+
+  /// 通讯作者和识别依据；可以人工指定，或恢复自动识别。
+  Widget _corrLine(AppState app, Paper paper) {
+    final th = Theme.of(context);
+    final cs = th.colorScheme;
+    final c = paperCorr(app.db, paper.uid);
+    final small = th.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        children: [
+          Icon(Icons.mail_outline, size: 14, color: cs.onSurfaceVariant),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Tooltip(
+              message: c.evidence.isEmpty ? '' : '依据：${c.evidence}',
+              child: Text(
+                c.found ? '通讯作者：${c.names.join('; ')}（${basisNames[c.basis] ?? c.basis}）' : '通讯作者：没有识别出来',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: small,
+              ),
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6)),
+            onPressed: paper.authors.isEmpty ? null : () => _pickCorr(app, paper, c),
+            child: const Text('指定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickCorr(AppState app, Paper paper, CorrResult cur) async {
+    final chosen = <String>{...cur.names.where(paper.authors.contains)};
+    // (恢复自动识别, 指定的作者)
+    final r = await showDialog<(bool, List<String>)>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setState) => AlertDialog(
+          title: const Text('指定通讯作者'),
+          content: SizedBox(
+            width: 460,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  cur.found ? '现在：${cur.names.join('; ')}（${basisNames[cur.basis] ?? cur.basis}）' : '自动识别没有找到通讯作者。',
+                  style: Theme.of(c).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 360),
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final a in paper.authors)
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: chosen.contains(a),
+                          onChanged: (v) => setState(() => v == true ? chosen.add(a) : chosen.remove(a)),
+                          title: Text(a),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            if (cur.basis == 'user') TextButton(onPressed: () => Navigator.pop(c, (true, <String>[])), child: const Text('恢复自动识别')),
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('取消')),
+            FilledButton(
+              onPressed: chosen.isEmpty ? null : () => Navigator.pop(c, (false, [for (final a in paper.authors) if (chosen.contains(a)) a])),
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (r == null) return;
+    final (auto, names) = r;
+    await app.setPaperCorr(paper.uid, auto ? null : names);
+    toast(auto ? '已恢复自动识别' : '已指定通讯作者，作者统计里会按这个算');
+  }
+
+  /// 读文献时想到的问题，发到 ResearchNote 的待问，下次和这个人开会时会带出来。
+  Future<void> _askQuestion(AppState app, Paper paper) async {
+    final q = TextEditingController();
+    final person = TextEditingController(text: asStr(asMap(app.settings.data['linkage'])['question_person']));
+    final note = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('记成要问的问题'),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('问题进 ResearchNote 的待问，关联这篇文献；下次和这个人开会时会带出来。', style: Theme.of(c).textTheme.bodySmall),
+              const SizedBox(height: 8),
+              TextField(controller: q, autofocus: true, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: '问题')),
+              const SizedBox(height: 8),
+              TextField(controller: person, decoration: const InputDecoration(labelText: '问谁（可空）', hintText: '比如：导师、师兄的名字')),
+              const SizedBox(height: 8),
+              TextField(controller: note, minLines: 1, maxLines: 3, decoration: const InputDecoration(labelText: '补充（可空）', hintText: '在第几页、我的理解是什么')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('发给 ResearchNote')),
+        ],
+      ),
+    );
+    final question = q.text.trim(), who = person.text.trim(), extra = note.text.trim();
+    q.dispose();
+    person.dispose();
+    note.dispose();
+    if (ok != true || question.isEmpty) return;
+    try {
+      final ref = PaperRef.of(paper);
+      app.sendQuestion(
+        question,
+        person: who,
+        refs: [ref],
+        link: linkTo(linkAppId, 'paper', ref.linkParams),
+        note: [if (extra.isNotEmpty) extra, '文献：${paper.tempCitation} ${paper.title}'].join('\n'),
+      );
+      if (who.isNotEmpty) app.setSetting('linkage', 'question_person', who);
+      toast(app.canSend('researchnote', 'question') ? '已发到 ResearchNote 的待问' : '已放进联动目录，新版 ResearchNote 打开时会收进待问');
+    } catch (e) {
+      toast('发送失败：$e', error: true);
+    }
   }
 
   Widget _focusCard(AppState app, Paper paper, TextChunk c, List<Map<String, Object?>> pdfs) {

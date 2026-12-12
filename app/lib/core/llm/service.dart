@@ -9,20 +9,36 @@ import '../util.dart';
 import 'client.dart';
 import 'providers.dart';
 
-/// 大模型调用：按设置里的顺序试启用的服务商，前一家失败自动换下一家。API Key 存在系统的安全存储里。
+/// 本地模型兜底：联网的服务商都用不了时才用（界面层提供，测试里可以换成假的）。
+abstract class LocalRunner {
+  /// 模型已经下载好、而且没有在设置里关掉
+  bool get ready;
+
+  String get label;
+
+  String get modelName;
+
+  Future<String> chat(String system, String user, {required bool json, required int maxTokens, required double temperature});
+}
+
+/// 大模型调用：按设置里的顺序试启用的服务商，前一家失败自动换下一家；都不行时用本地模型兜底。
+/// API Key 存在系统的安全存储里。
 class LlmService {
-  LlmService(this.settings, this.secrets, {this.client});
+  LlmService(this.settings, this.secrets, {this.client, this.local});
 
   final Settings settings;
   final Secrets secrets;
   final http.Client? client;
+  LocalRunner? local;
 
   static String _keyName(String id) => 'llm.$id';
 
   Future<String> apiKey(String id) => secrets.get(_keyName(id));
   Future<void> setApiKey(String id, String key) => secrets.set(_keyName(id), key.trim());
 
-  bool get configured => settings.enabledProviders.isNotEmpty;
+  bool get configured => settings.enabledProviders.isNotEmpty || (local?.ready ?? false);
+
+  bool get onlyLocal => settings.enabledProviders.isEmpty && (local?.ready ?? false);
 
   Future<LlmClient> clientFor(ProviderConfig c) async => LlmClient(
     spec: c.spec,
@@ -53,7 +69,16 @@ class LlmService {
         errors.add('${c.effectiveLabel}：$e');
       }
     }
-    throw LlmException(errors.isEmpty ? '还没有启用大模型服务商，请到设置里填写' : errors.join('\n'));
+    final lm = local;
+    if (lm != null && lm.ready) {
+      try {
+        final text = await lm.chat(system, user, json: json ?? settings.jsonMode, maxTokens: settings.maxTokens, temperature: settings.temperature);
+        return LlmReply(text, lm.label, lm.modelName);
+      } catch (e) {
+        errors.add('${lm.label}：$e');
+      }
+    }
+    throw LlmException(errors.isEmpty ? '还没有启用大模型服务商，请到设置里填写，或下载本地模型' : errors.join('\n'));
   }
 
   /// 测试一家服务商：发一句很短的话，返回模型的回答。
