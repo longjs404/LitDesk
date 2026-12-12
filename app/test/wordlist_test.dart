@@ -76,6 +76,17 @@ void main() {
       expect(keys, contains('glacier lake outburst'));
     });
 
+    test('例句挑完整的句子，不用混进标题、作者和摘要标题的那句', () {
+      const header = 'Glacier contribution to streamflow under climate warming in the upper Indus basin Khan, Asif, Immerzeel, Walter Nature Communications (2022) Abstract Glaciers are a major water source.';
+      const clean = 'Meltwater dominates late-summer streamflow in the upper Indus basin.';
+      expect(exampleScore(clean), lessThan(exampleScore(header)));
+      expect(exampleScore('Introduction Mountain hydrology depends strongly on snow.'), greaterThan(exampleScore('Mountain hydrology depends strongly on snow and glacier melt.')));
+      final sel = WordSelector(dic, glossary);
+      final items = sel.select([Para(header, page: 1), const Para(clean, page: 4)]);
+      final sf = items.firstWhere((i) => i.key == 'streamflow', orElse: () => throw StateError('没挑出 streamflow：${items.map((i) => i.key)}'));
+      expect((sf.example, sf.page, sf.count), (clean, 4, 2));
+    });
+
     test('多篇合并：次数相加，别的文献的原句进 examples', () {
       final sel = WordSelector(dic, glossary);
       final a = sel.select([paras[0]]);
@@ -134,6 +145,43 @@ void main() {
       expect(items.first['to'], 'hydrospeak');
       expect(((items.first['extra'] as Map)['items'] as List).first, containsPair('ref', 0));
       expect(hydroWordbookLink('paper-1'), 'hydrospeak://wordbook?list=paper-1&from=litdesk');
+
+      // 真实生词表发出去的条目，逐项对照 HydroSpeak 收件的格式（hydrospeak 仓库 app/test/fixtures/linkhub_vocab/item1.json）
+      final real = jsonDecode(File(sendWordList(hub, db, w).single).readAsStringSync()) as Map<String, dynamic>;
+      final extra = real['extra'] as Map<String, dynamic>;
+      expect(extra.keys.toSet(), {'list_id', 'list', 'level', 'items'});
+      expect((extra['list_id'], extra['level']), (w.listId, w.level));
+      final refs = real['refs'] as List;
+      for (final it in (extra['items'] as List).cast<Map<String, dynamic>>()) {
+        expect(it['key'], isA<String>().having((k) => k.isNotEmpty && !k.contains('|'), '非空、不带竖线', isTrue));
+        expect(it['kind'], isIn(['term', 'word', 'phrase']));
+        for (final k in ['text', 'zh', 'ipa', 'example']) {
+          expect(it[k], isA<String>(), reason: k);
+        }
+        for (final k in ['rank', 'count', 'page', 'ref']) {
+          expect(it[k], isA<int>(), reason: k);
+        }
+        expect(it['forms'], isA<List>().having((f) => f.every((x) => x is String), '都是字符串', isTrue));
+        expect(it['count'] as int, greaterThan(0));
+        expect(it['ref'] as int, lessThan(refs.length));
+        if (it['kind'] == 'term') expect(it['rank'], 0, reason: '术语的 rank 写 0');
+        for (final e in (it['examples'] as List?) ?? const []) {
+          expect((e as Map).keys.toSet(), {'text', 'page', 'ref'});
+        }
+      }
+      final bad = WordList(
+        listId: 'pick-bad',
+        name: '坏 key',
+        scope: WordListScope.pick([uid]),
+        level: 2,
+        items: [
+          for (final k in ['', 'a|b', 'ok'])
+            WordItem(key: k, kind: 'word', text: k, zh: '', ipa: '', rank: 9000, forms: [k], count: 1, first: 0, page: 1, example: ''),
+        ],
+        refs: [PaperRef.of(paper)],
+      );
+      final sentBad = jsonDecode(File(sendWordList(hub, db, bad).single).readAsStringSync()) as Map<String, dynamic>;
+      expect([for (final i in (sentBad['extra'] as Map)['items'] as List) (i as Map)['key']], ['ok']);
       db.close();
     });
 

@@ -114,26 +114,33 @@ class ModelDownloader {
     await Directory(p.dirname(dest)).create(recursive: true);
     final out = File(dest);
     if (await out.exists() && looksLikeGguf(out)) return;
+    // 上次下了一半的地址排在最前面，接着下
+    final srcNote = File('$dest.part.src');
+    final lastPath = await srcNote.exists() && await File('$dest.part').exists() ? await srcNote.readAsString() : '';
+    final urls = <(String, String, Uri)>[
+      for (final (repo, file) in m.sources)
+        for (final base in mirrors) (base, repo, Uri.parse('$base/$repo/resolve/main/$file')),
+    ];
+    if (lastPath.isNotEmpty) {
+      final again = [for (final u in urls) if (u.$3.path == lastPath) u];
+      urls
+        ..removeWhere((u) => u.$3.path == lastPath)
+        ..insertAll(0, again);
+    }
     final errors = <String>[];
-    for (final (repo, file) in m.sources) {
-      for (final base in mirrors) {
-        if (_cancelled) throw DownloadCancelled();
-        final url = Uri.parse('$base/$repo/resolve/main/$file');
-        try {
-          await _fetch(url, out, (got, total, speed) => onProgress(DownloadProgress(got, total, speed, source: '${Uri.parse(base).host} · $repo')));
-          if (!looksLikeGguf(out)) {
-            await out.delete();
-            throw const FormatException('下载到的不是 GGUF 模型文件');
-          }
-          return;
-        } on DownloadCancelled {
-          rethrow;
-        } catch (e) {
-          errors.add('${url.host}/$repo：$e');
-          // 换了文件来源，之前的 .part 不能接着用
-          final part = File('${out.path}.part');
-          if (e is HttpException && e.message.startsWith('HTTP 404') && await part.exists()) await part.delete();
+    for (final (base, repo, url) in urls) {
+      if (_cancelled) throw DownloadCancelled();
+      try {
+        await _fetch(url, out, (got, total, speed) => onProgress(DownloadProgress(got, total, speed, source: '${Uri.parse(base).host} · $repo')));
+        if (!looksLikeGguf(out)) {
+          await out.delete();
+          throw const FormatException('下载到的不是 GGUF 模型文件');
         }
+        return;
+      } on DownloadCancelled {
+        rethrow;
+      } catch (e) {
+        errors.add('${url.host}/$repo：$e');
       }
     }
     throw Exception('模型下载失败：\n${errors.join('\n')}');
@@ -142,9 +149,9 @@ class ModelDownloader {
   Future<void> _fetch(Uri url, File dest, void Function(int got, int total, double speed) progress) async {
     final part = File('${dest.path}.part');
     final srcNote = File('${dest.path}.part.src');
-    // .part 是从别的地址下的一半：换地址后从头来
-    if (await part.exists() && (!await srcNote.exists() || await srcNote.readAsString() != url.path)) await part.delete();
-    var have = await part.exists() ? await part.length() : 0;
+    // .part 是同一个文件（同一路径，镜像不同也算）下了一半的才续传；别的文件的 .part 等这个地址确实能下时再覆盖
+    final same = await part.exists() && await srcNote.exists() && await srcNote.readAsString() == url.path;
+    var have = same ? await part.length() : 0;
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 20)
       ..findProxy = HttpClient.findProxyFromEnvironment

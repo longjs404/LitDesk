@@ -265,7 +265,8 @@ void deleteWordList(LitDb db, String listId) => db.exec('delete from word_lists 
 
 /// 发给 HydroSpeak：每条最多 300 个词，多了拆成几条同 list_id 的条目。返回写出的条目文件。
 List<String> sendWordList(LinkHub hub, LitDb db, WordList w, {List<WordItem>? only}) {
-  final items = only ?? w.items;
+  // HydroSpeak 用“单词本|key”做词条编号：空的和带竖线的 key 它会跳过，这里先去掉
+  final items = [for (final i in only ?? w.items) if (i.key.trim().isNotEmpty && !i.key.contains('|')) i];
   final link = switch (w.scope.kind) {
     'paper' => linkTo(linkAppId, 'paper', w.refs.isEmpty ? {} : w.refs.first.linkParams),
     'compare' => linkTo(linkAppId, 'compare', {'id': '${w.scope.compareId}'}),

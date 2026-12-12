@@ -85,7 +85,7 @@ class _ReadingTab extends StatelessWidget {
           runSpacing: 10,
           children: [
             StatTile('${s.papers}', '文献库'),
-            StatTile('${s.read}', '已读（有 ReadNum）'),
+            StatTile('${s.read}', '已读', hint: 'EndNote 里给了 ReadNum 的文献'),
             StatTile('${s.unread}', '未读'),
             StatTile('${s.thisYear}', '今年读完', hint: ReadingStats.note),
             StatTile(s.pace.toStringAsFixed(1), '近 6 个月每月读完', hint: ReadingStats.note),

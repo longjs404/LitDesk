@@ -63,7 +63,7 @@ jobs:
           $rel = "app\build\windows\x64\runner\Release"
           foreach ($d in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") { Copy-Item "$env:WINDIR\System32\$d" $rel -ErrorAction Stop }
           if (-not (Test-Path "$rel\LitDesk.exe")) { Write-Error "没有找到 LitDesk.exe"; exit 1 }
-      - name: 冒烟测试（数据库、术语表、密钥存储、PDF 文字、Excel 导出、联动目录）
+      - name: 冒烟测试（数据库、术语表、密钥存储、PDF 文字、Excel 导出、联动目录、生词词典、阅读计划、作者统计）
         shell: pwsh
         run: |
           $rel = "app\build\windows\x64\runner\Release"
@@ -77,6 +77,27 @@ jobs:
           Write-Host $text
           if ($text -notmatch "(?m)^ok") { Write-Error "冒烟测试失败"; exit 1 }
           if ($text -notmatch "(?m)^pdf=true") { Write-Error "PDF 文字提取不可用"; exit 1 }
+      - name: 缓存本地模型（实测用，不进安装包）
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/litdesk_models
+          key: litdesk-model-qwen3.5-2b-q4km-v1
+      - name: 本地模型实测（下载 Qwen3.5-2B，llama.cpp 推理）
+        shell: pwsh
+        run: |
+          $rel = "app\build\windows\x64\runner\Release"
+          $out = "$env:RUNNER_TEMP\model.txt"
+          $dir = "$env:RUNNER_TEMP\litdesk_models"
+          $p = Start-Process -FilePath "$rel\LitDesk.exe" -ArgumentList "--model-test=$out", "--model=qwen3.5-2b-q4km", "--model-dir=$dir", "--mirror=https://huggingface.co" -PassThru
+          for ($i = 0; $i -lt 1500; $i++) { Start-Sleep -Seconds 1; if (Test-Path $out) { break }; if ($p.HasExited) { Start-Sleep -Seconds 2; break } }
+          Start-Sleep -Seconds 1
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          if (Test-Path "$out.stage") { Write-Host ("最后一步：" + (Get-Content "$out.stage" -Raw -Encoding utf8)) }
+          if (-not (Test-Path $out)) { Write-Error "本地模型实测没有输出（进程退出码 $($p.ExitCode)）"; exit 1 }
+          $text = Get-Content $out -Raw -Encoding utf8
+          Write-Host $text
+          if ($text -match "(?m)^download=failed") { Write-Warning "模型下载失败（网络问题），这次跳过推理实测"; exit 0 }
+          if ($text -notmatch "(?m)^ok") { Write-Error "本地模型推理失败"; exit 1 }
       - name: 安装包（Inno Setup）和免安装版
         shell: pwsh
         run: |

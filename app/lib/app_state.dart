@@ -336,6 +336,8 @@ class AppState extends ChangeNotifier {
         openStats(r.params['tab']);
       case 'words':
         openWordList(r.params['list']);
+      case 'settings':
+        go(NavPage.settings);
       default:
         toast('不认识的链接：$url', error: true);
     }
@@ -399,35 +401,30 @@ class AppState extends ChangeNotifier {
   }
 
   /// 一个问题发到 ResearchNote 的待问（下次和这个人开会时会带出来）。
-  String sendQuestion(String question, {String person = '', List<PaperRef> refs = const [], String link = '', String note = ''}) => hub!.send(
-    to: 'researchnote',
-    kind: 'question',
-    title: question,
-    text: note,
-    refs: refs,
-    link: link,
-    extra: {'person': person},
-  );
+  String sendQuestion(String question, {String person = '', List<PaperRef> refs = const [], String link = '', String note = ''}) =>
+      hub!.sendQuestion(question, person: person, refs: refs, link: link, note: note);
 
   /// 阅读计划的一项发给 ReviewMe 成为待办（先进 ReviewMe 的收件箱，确认后加入计划）。
   String sendPlanTask(PlanItem it, {String period = 'week', String goal = ''}) {
-    final x = paper(it.uid);
-    final ref = x == null ? null : PaperRef.of(x);
-    final out = hub!.send(
-      to: 'reviewme',
-      kind: 'task',
-      title: '读：${it.shortName} ${clip(it.title, 40)}',
-      text: [if (it.note.isNotEmpty) it.note, if (x != null) x.tempCitation].join('\n'),
-      refs: [?ref],
-      link: ref == null ? '' : linkTo(linkAppId, 'paper', ref.linkParams),
-      extra: {'due': it.due, 'period': period, 'goal': goal},
-    );
-    markPlanSent(db, it.id);
+    final out = sendPlanTaskTo(hub!, db, it, period: period, goal: goal);
     notifyListeners();
     return out;
   }
 
   ReviewMePlan? get reviewmePlan => ReviewMePlan.read(hub);
+
+  /// 阅读计划有改动（看板、清单、加入文献）：刷新各页的计数。
+  void planChanged() => notifyListeners();
+
+  /// 过了截止日期还没读完的计划项数（导航栏角标）。
+  int get planOverdue {
+    try {
+      return db.select("select count(*) n from plan_items i join papers p on p.uid=i.paper_uid "
+          "where p.status='active' and i.due!='' and i.due<? and i.status in ('待读','在读')", [dateKey(DateTime.now())]).first['n'] as int;
+    } catch (_) {
+      return 0;
+    }
+  }
 
   // ---------------------------------------------------------------- 作者
   /// 人工指定或恢复自动识别（names 为 null）一篇文献的通讯作者。

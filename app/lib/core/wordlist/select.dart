@@ -152,6 +152,27 @@ String sentenceAt(String text, int pos) {
   return s.length <= 400 ? s : '${s.substring(0, 400)}…';
 }
 
+/// 例句好坏，越小越好：长度适中的完整句子最好；混进标题、作者列表、摘要/引言标题、邮箱网址的最差。
+int exampleScore(String s) {
+  var score = 0;
+  final n = s.length;
+  if (n < 40) score += 3;
+  if (n > 260) score += 3 + (n - 260) ~/ 100;
+  if (_frontMatterRe.hasMatch(s)) score += 4;
+  if (_contactRe.hasMatch(s)) score += 5;
+  final words = _wordRe.allMatches(s).length;
+  if (words > 0 && ','.allMatches(s).length / words > 0.2) score += 3;
+  if (!_sentenceEndRe.hasMatch(s)) score += 1;
+  if (_lowerStartRe.hasMatch(s)) score += 1;
+  return score;
+}
+
+final _frontMatterRe = RegExp(r'\b(Abstract|Keywords?|Introduction|Received|Accepted|Correspondence|Copyright|Highlights)\b');
+final _contactRe = RegExp(r'@|https?://|doi\.org|©');
+final _wordRe = RegExp('[A-Za-z]+');
+final _sentenceEndRe = RegExp(r'[.?!]["”’)]?$');
+final _lowerStartRe = RegExp('^[a-z]');
+
 class Tok {
   Tok(this.text, this.start, this.end, this.initial);
 
@@ -216,8 +237,11 @@ class WordItem {
   final int rank;
   final List<String> forms;
   int count;
-  final int first, page;
-  final String example;
+  final int first;
+
+  /// 例句和它所在的页（同一个词出现多次时换成更像完整句子的那句）
+  int page;
+  String example;
   int ref;
   String note;
 
@@ -310,6 +334,13 @@ class WordSelector {
       }
       it.count++;
       if (!it.forms.contains(surface) && it.forms.length < 8) it.forms.add(surface);
+      if (it.count <= 12) {
+        final cand = sentenceAt(p.text, pos);
+        if (cand != it.example && exampleScore(cand) < exampleScore(it.example)) {
+          it.example = cand;
+          it.page = p.page;
+        }
+      }
     }
 
     for (final p in paras) {
@@ -364,8 +395,16 @@ class WordSelector {
         for (final f in it.forms) {
           if (!cur.forms.contains(f) && cur.forms.length < 8) cur.forms.add(f);
         }
-        if (cur.examples.length < 3 && it.example.isNotEmpty && it.example != cur.example) {
-          cur.examples.add({'text': it.example, 'page': it.page, 'ref': r});
+        if (it.example.isNotEmpty && it.example != cur.example) {
+          if (exampleScore(it.example) < exampleScore(cur.example)) {
+            // 这篇的原句更好：换成主例句，原来的放进 examples
+            if (cur.example.isNotEmpty && cur.examples.length < 3) cur.examples.add({'text': cur.example, 'page': cur.page, 'ref': cur.ref});
+            cur.example = it.example;
+            cur.page = it.page;
+            cur.ref = r;
+          } else if (cur.examples.length < 3) {
+            cur.examples.add({'text': it.example, 'page': it.page, 'ref': r});
+          }
         }
       }
     }

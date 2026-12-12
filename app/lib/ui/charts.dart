@@ -234,7 +234,7 @@ class StatTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final th = Theme.of(context);
     Widget w = Container(
-      width: 150,
+      constraints: const BoxConstraints(minWidth: 150),
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       decoration: BoxDecoration(color: th.colorScheme.surfaceContainerLow, borderRadius: BorderRadius.circular(10)),
       child: Column(

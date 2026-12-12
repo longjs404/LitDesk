@@ -18,6 +18,11 @@ Future<void> main(List<String> args) async {
     await runSmokeTest(smoke.substring('--smoke-test='.length));
     return;
   }
+  final modelTest = args.where((a) => a.startsWith('--model-test=')).firstOrNull;
+  if (modelTest != null) {
+    await runModelTest(modelTest.substring('--model-test='.length), args);
+    return;
+  }
   AppState state;
   try {
     state = await AppState.create();

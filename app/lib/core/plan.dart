@@ -1,5 +1,5 @@
 import 'db.dart';
-import 'linkage.dart' show dateKey;
+import 'linkage.dart';
 import 'util.dart';
 
 /// 阅读计划：把要读的文献排进清单，记下状态、优先级和截止日期。
@@ -86,6 +86,7 @@ List<PlanList> planLists(LitDb db) {
 }
 
 int createPlanList(LitDb db, String name) {
+  ensureDefaultList(db); // 第一个清单总是默认清单，新建的排在后面
   final n = name.trim();
   if (n.isEmpty) throw ArgumentError('请填写清单名称');
   if (db.select('select 1 from plan_lists where name=?', [n]).isNotEmpty) throw ArgumentError('已经有同名的清单');
@@ -271,4 +272,22 @@ int syncPlanWithReadnum(LitDb db) {
     updatePlanItem(db, id, status: '已读');
   }
   return ids.length;
+}
+
+/// 一项发给 ReviewMe 成为待办（收件箱 task 条目），记下发送时间。返回收件箱文件路径。
+String sendPlanTaskTo(LinkHub hub, LitDb db, PlanItem it, {String period = 'week', String goal = ''}) {
+  final found = papersByUids(db, [it.uid]);
+  final x = found.isEmpty ? null : found.first;
+  final ref = x == null ? null : PaperRef.of(x);
+  final out = hub.send(
+    to: 'reviewme',
+    kind: 'task',
+    title: '读：${it.shortName} ${clip(it.title, 40)}',
+    text: [if (it.note.isNotEmpty) it.note, if (x != null) x.tempCitation].join('\n'),
+    refs: [?ref],
+    link: ref == null ? '' : linkTo(linkAppId, 'paper', ref.linkParams),
+    extra: {'due': it.due, 'period': const {'day', 'week', 'month'}.contains(period) ? period : 'week', 'goal': goal},
+  );
+  markPlanSent(db, it.id);
+  return out;
 }
