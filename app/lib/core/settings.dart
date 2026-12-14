@@ -35,6 +35,14 @@ Map<String, dynamic> defaultSettings() => {
     'enabled': true,
     'register_links': true,
   },
+  // 本地大模型：联网的大模型都用不了时兜底。Windows 上第一次启动时在后台自动下载
+  'local_model': {
+    'enabled': true,
+    'model': 'qwen3.5-4b-q4km',
+    'auto_install': Platform.isWindows,
+    'mirror': '',
+    'gpu': true,
+  },
   'ui': {'theme_mode': 'system'},
 };
 
@@ -76,6 +84,7 @@ class Settings {
   Map<String, dynamic> get library => asMap(data['library']);
   Map<String, dynamic> get llm => asMap(data['llm']);
   Map<String, dynamic> get linkage => asMap(data['linkage']);
+  Map<String, dynamic> get localModel => asMap(data['local_model']);
 
   void setIn(String section, String key, Object? value) {
     final m = asMap(data[section]);

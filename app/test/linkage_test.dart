@@ -6,9 +6,7 @@ import 'package:litdesk/core/compare/model.dart';
 import 'package:litdesk/core/compare/service.dart';
 import 'package:litdesk/core/db.dart';
 import 'package:litdesk/core/glossary.dart';
-import 'package:litdesk/core/import_v1.dart';
 import 'package:litdesk/core/linkage.dart';
-import 'package:litdesk/core/compare/store.dart';
 import 'package:litdesk/core/llm/service.dart';
 import 'package:litdesk/core/secrets.dart';
 import 'package:litdesk/core/settings.dart';
@@ -16,7 +14,6 @@ import 'package:litdesk/core/sync.dart';
 import 'package:litdesk/core/util.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
-import 'package:sqlite3/sqlite3.dart';
 
 import 'support/env.dart';
 import 'support/fixture_lib.dart';
@@ -163,60 +160,6 @@ void main() {
     await s3.run();
     expect([for (final (k, uid) in s3.events) '$k:${papersByUids(db2, [uid]).single.title.substring(0, 12)}'], ['note:Evaluation o']);
     db2.close();
-  });
-
-  test('导入 1.0：文献组、矩阵、译文、不发送标记；重复导入跳过', () {
-    final v1 = p.join(tmp.path, 'v1', 'litdesk.db');
-    Directory(p.dirname(v1)).createSync(recursive: true);
-    final src = sqlite3.open(v1);
-    src.execute('''
-      create table papers(uid text primary key, enl_id integer, status text, title text, doi text, no_api integer default 0);
-      create table translations(text_hash text, lang text, text text, model text, created text, primary key(text_hash, lang));
-      create table paper_sets(id integer primary key autoincrement, name text unique, uids text, created text);
-      create table matrices(id integer primary key autoincrement, name text, fields text, uids text, cells text, mode text, created text, updated text);
-    ''');
-    final imerg = papersByUids(db, [uidByTitle(db, 'Evaluation of IMERG')]).single;
-    final swat = papersByUids(db, [uidByTitle(db, 'Comparison of satellite')]).single;
-    src.execute("insert into papers values('old1', ${imerg.enlId}, 'active', ?, ?, 1)", [imerg.title, imerg.doi]);
-    src.execute("insert into papers values('old2', 999, 'active', ?, '', 0)", [swat.title]);
-    src.execute("insert into papers values('old3', 555, 'active', 'A paper deleted from EndNote', '', 0)");
-    final glacier = papersByUids(db, [uidByTitle(db, 'Glacier runoff')]).single;
-    src.execute("insert into translations values(?, 'zh', '冰川融水贡献的中文摘要', 'deepseek-chat', '2026-01-01')", [sha1Hex(glacier.abstract)]);
-    src.execute('''insert into paper_sets(name, uids, created) values('降水产品', '["old1","old2","old3"]', '2026-01-01')''');
-    src.execute('insert into matrices(name, fields, uids, cells, mode, created, updated) values(?,?,?,?,?,?,?)', [
-      '高原降水',
-      jsonEncode([{'key': 'data', 'name': '数据'}, {'key': 'c_偏差', 'name': '偏差', 'hint': '系统偏差', 'custom': true}]),
-      jsonEncode(['old1', 'old2', 'old3']),
-      jsonEncode({
-        'old1': {'data': {'value': 'IMERG、ERA5', 'source': 'md 要点·数据', 'mode': 'rule'}, 'c_偏差': {'value': '低估 20%', 'source': '摘要', 'quote': 'underestimates', 'mode': 'llm', 'model': 'deepseek-chat', 'verified': true}},
-        'old2': {'data': {'value': '我改过的', 'mode': 'manual'}},
-      }),
-      '', '2026-01-01', '2026-01-02',
-    ]);
-    src.close();
-
-    final res = importV1(db, v1);
-    expect(res.matched, 2);
-    expect(res.sets, 1);
-    expect(res.comparisons, 1);
-    expect(res.translations, 1);
-    expect(res.noApi, 1);
-    expect(res.notes.single, contains('1 篇文献没对上'));
-    expect(papersByUids(db, [imerg.uid]).single.noApi, isTrue);
-    expect(listPaperSets(db).single.$3, [imerg.uid, swat.uid]);
-    final c = loadComparison(db, listComparisons(db).single.id)!;
-    expect(c.dims.map((d) => d.kind), [DimKind.smart, DimKind.custom]);
-    expect(c.cell(imerg.uid, 'c_偏差').status, CellStatus.llm);
-    expect(c.cell(imerg.uid, 'c_偏差').verified, isTrue);
-    expect(c.cell(swat.uid, 'data').status, CellStatus.manual);
-    expect(c.cell(imerg.uid, 'data').evidence.single.label, 'md 要点·数据');
-    final svc = CompareService(db);
-    expect(svc.texts(glacier).zhAbstract, '冰川融水贡献的中文摘要', reason: '1.0 的摘要译文能直接用');
-
-    final again = importV1(db, v1);
-    expect(again.comparisons, 0);
-    expect(again.skipped, 1);
-    expect(listComparisons(db).length, 1);
   });
 
   test('粘贴 ResearchNote 连接码导入大模型设置', () async {

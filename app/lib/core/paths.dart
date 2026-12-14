@@ -40,18 +40,4 @@ class AppPaths {
     }
     return AppPaths((await getApplicationSupportDirectory()).path);
   }
-
-  /// LitDesk 1.0 数据库可能的位置（导入用），存在的排在前面。
-  static List<String> v1DbCandidates() {
-    final env = Platform.environment;
-    final dirs = <String>[
-      if ((env['LITDESK_HOME'] ?? '').isNotEmpty) env['LITDESK_HOME']!,
-      if ((env['LOCALAPPDATA'] ?? '').isNotEmpty) p.join(env['LOCALAPPDATA']!, 'LitDesk'),
-      if ((env['USERPROFILE'] ?? '').isNotEmpty) p.join(env['USERPROFILE']!, 'LitDesk'),
-      if ((env['HOME'] ?? '').isNotEmpty) p.join(env['HOME']!, 'LitDesk'),
-    ];
-    final out = [for (final d in dirs) p.join(d, 'litdesk.db')];
-    out.sort((a, b) => (File(b).existsSync() ? 1 : 0) - (File(a).existsSync() ? 1 : 0));
-    return out;
-  }
 }

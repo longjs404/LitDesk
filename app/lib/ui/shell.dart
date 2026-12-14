@@ -4,8 +4,11 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import 'compare/home.dart';
 import 'library_page.dart';
+import 'plan_page.dart';
 import 'search_page.dart';
 import 'settings_page.dart';
+import 'stats_page.dart';
+import 'words_page.dart';
 
 class AppShell extends StatelessWidget {
   const AppShell({super.key});
@@ -15,6 +18,7 @@ class AppShell extends StatelessWidget {
     final app = context.watch<AppState>();
     final cs = Theme.of(context).colorScheme;
     final pages = NavPage.values;
+    final overdue = app.planOverdue;
     return Scaffold(
       body: Row(
         children: [
@@ -41,12 +45,25 @@ class AppShell extends StatelessWidget {
                 selectedIcon: Badge(isLabelVisible: app.basket.isNotEmpty, label: Text('${app.basket.length}'), child: const Icon(Icons.table_chart)),
                 label: const Text('对比'),
               ),
+              NavigationRailDestination(
+                icon: Badge(isLabelVisible: overdue > 0, label: Text('$overdue'), child: const Icon(Icons.view_kanban_outlined)),
+                selectedIcon: Badge(isLabelVisible: overdue > 0, label: Text('$overdue'), child: const Icon(Icons.view_kanban)),
+                label: const Text('计划'),
+              ),
+              const NavigationRailDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights), label: Text('统计')),
+              const NavigationRailDestination(icon: Icon(Icons.translate_outlined), selectedIcon: Icon(Icons.translate), label: Text('生词')),
               const NavigationRailDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: Text('设置')),
             ],
             trailing: Expanded(
               child: Align(
                 alignment: Alignment.bottomCenter,
-                child: Padding(padding: const EdgeInsets.only(bottom: 12), child: _SyncButton(app: app)),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [_ModelDownload(app: app), _SyncButton(app: app)],
+                  ),
+                ),
               ),
             ),
           ),
@@ -67,7 +84,8 @@ class AppShell extends StatelessWidget {
                 Expanded(
                   child: IndexedStack(
                     index: pages.indexOf(app.page),
-                    children: const [LibraryPage(), SearchPage(), CompareHomePage(), SettingsPage()],
+                    // 顺序与 NavPage 一致
+                    children: const [LibraryPage(), SearchPage(), CompareHomePage(), PlanPage(), StatsPage(), WordsPage(), SettingsPage()],
                   ),
                 ),
               ],
@@ -77,6 +95,44 @@ class AppShell extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 本地模型在后台下载时，导航栏底部显示进度，点一下去设置页。
+class _ModelDownload extends StatelessWidget {
+  const _ModelDownload({required this.app});
+
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app.local,
+    builder: (context, _) {
+      final m = app.local;
+      if (!m.downloading) return const SizedBox.shrink();
+      final pr = m.progress;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Tooltip(
+          message: '正在下载本地模型 ${m.spec.name}${pr == null ? '' : '\n${pr.text}'}\n大模型不可用时用它兜底，点这里查看',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => app.go(NavPage.settings),
+            child: SizedBox(
+              width: 28,
+              height: 28,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CircularProgressIndicator(value: pr?.fraction, strokeWidth: 2.5),
+                  const Icon(Icons.download, size: 14),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _SyncButton extends StatelessWidget {

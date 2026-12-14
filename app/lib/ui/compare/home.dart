@@ -5,7 +5,10 @@ import '../../app_state.dart';
 import '../../core/compare/model.dart';
 import '../../core/compare/store.dart';
 import '../../core/db.dart';
+import '../../core/wordlist/lists.dart';
 import '../common.dart';
+import '../plan_page.dart' show addToPlanDialog;
+import '../words_page.dart' show generateWordList;
 import 'controller.dart';
 import 'workspace.dart';
 
@@ -195,6 +198,8 @@ class _CompareHomeState extends State<_CompareHome> {
               trailing: Wrap(
                 children: [
                   TextButton(onPressed: () => app.addToBasket(s.$3), child: const Text('放进对比篮')),
+                  TextButton(onPressed: () => generateWordList(context, WordListScope.set(s.$1, s.$2, s.$3)), child: const Text('生词表')),
+                  TextButton(onPressed: () => addToPlanDialog(context, s.$3), child: const Text('加入计划')),
                   IconButton(
                     tooltip: '删除文献组',
                     icon: const Icon(Icons.delete_outline),

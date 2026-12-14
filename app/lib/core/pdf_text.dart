@@ -88,3 +88,32 @@ Future<PdfExtract> extractPdf(String path, {int maxChars = 1200, int maxPages = 
   }
   return out;
 }
+
+/// PDF 首尾几页的原始文字（保留换行），用于识别通讯作者这类只出现在首页或末页的信息。读不了返回 ('', '')。
+Future<(String, String)> pdfEdgeText(String path, {int headPages = 2, int tailPages = 2}) async {
+  PdfDocument doc;
+  try {
+    doc = await PdfDocument.openFile(path);
+  } catch (_) {
+    return ('', '');
+  }
+  try {
+    final n = doc.pages.length;
+    Future<String> get(int i) async {
+      try {
+        return (await doc.pages[i].loadText())?.fullText ?? '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    final head = [for (var i = 0; i < n && i < headPages; i++) await get(i)].join('\n');
+    final start = n - tailPages > headPages ? n - tailPages : headPages;
+    final tail = [for (var i = start; i < n; i++) await get(i)].join('\n');
+    return (head, tail);
+  } catch (_) {
+    return ('', '');
+  } finally {
+    await doc.dispose();
+  }
+}

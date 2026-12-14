@@ -5,8 +5,11 @@ import '../../app_state.dart';
 import '../../core/compare/model.dart';
 import '../../core/compare/store.dart';
 import '../../core/linkage.dart';
+import '../../core/wordlist/lists.dart';
 import '../common.dart';
+import '../plan_page.dart' show addToPlanDialog;
 import '../theme.dart';
+import '../words_page.dart' show generateWordList;
 import 'controller.dart';
 import 'dialogs.dart';
 import 'synthesis_tab.dart';
@@ -140,6 +143,16 @@ class _CompareWorkspaceState extends State<CompareWorkspace> with SingleTickerPr
                           child: const Text('加入模板里的栏目'),
                         ),
                         MenuItemButton(leadingIcon: const Icon(Icons.refresh), onPressed: () => ctl.refill(), child: const Text('全部重新自动提取')),
+                        MenuItemButton(
+                          leadingIcon: const Icon(Icons.translate),
+                          onPressed: ctl.c.uids.isEmpty ? null : () => generateWordList(context, WordListScope.compare(ctl.c.id!, ctl.c.name, ctl.c.uids)),
+                          child: const Text('生成生词表（发给 HydroSpeak）'),
+                        ),
+                        MenuItemButton(
+                          leadingIcon: const Icon(Icons.playlist_add),
+                          onPressed: ctl.c.uids.isEmpty ? null : () => addToPlanDialog(context, ctl.c.uids),
+                          child: const Text('这些文献加入阅读计划'),
+                        ),
                         MenuItemButton(leadingIcon: const Icon(Icons.history), onPressed: () => historyDialog(context, ctl), child: const Text('修改记录与恢复')),
                         MenuItemButton(
                           leadingIcon: const Icon(Icons.bookmark_add_outlined),

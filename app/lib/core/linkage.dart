@@ -383,6 +383,17 @@ class LinkHub {
 
   // ---------------------------------------------------------------- 收件箱
   /// 发一条给别的软件，返回写出的文件路径。
+  /// 一个要问的问题发到 ResearchNote 的待问（person 是要问的人，可空）。
+  String sendQuestion(String question, {String person = '', List<PaperRef> refs = const [], String link = '', String note = ''}) => send(
+    to: 'researchnote',
+    kind: 'question',
+    title: question,
+    text: note,
+    refs: refs,
+    link: link,
+    extra: {'person': person},
+  );
+
   String send({
     required String to,
     required String kind,
