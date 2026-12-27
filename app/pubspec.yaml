@@ -2,12 +2,17 @@ name: litdesk
 description: "LitDesk 文献工作台：以 EndNote 库为基础的文献阅读、检索和横向对比"
 publish_to: 'none'
 
-version: 2.1.0
+version: 2.1.1
 
 environment:
   sdk: ^3.14.0
 
 dependencies:
+  longjs_linkhub:
+    git:
+      url: https://github.com/longjs404/JobFinder.git
+      path: linkhub
+      ref: 733c21004864ab1b9f4d79bc3dc0e427e10aac32
   flutter:
     sdk: flutter
   material_ui: ^1.13.0

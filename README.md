@@ -8,8 +8,8 @@ LitDesk 只读打开 EndNote 的 `.enl`，不修改 EndNote 里的任何内容�
 
 到 [Releases](../../releases) 下载最新构建：
 
-- `LitDesk-Setup-2.1.0.exe`：安装版，装在当前用户目录，不需要管理员权限。
-- `LitDesk-2.1.0-portable.zip`：免安装版，解压后双击 `LitDesk.exe`，数据保存在同一文件夹的 `data` 里。
+- `LitDesk-Setup-2.1.1.exe`：安装版，装在当前用户目录，不需要管理员权限。
+- `LitDesk-2.1.1-portable.zip`：免安装版，解压后双击 `LitDesk.exe`，数据保存在同一文件夹的 `data` 里。
 
 ## 第一次使用
 

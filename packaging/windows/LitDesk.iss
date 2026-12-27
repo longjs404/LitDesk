@@ -1,7 +1,7 @@
-; LitDesk Windows 安装包（Inno Setup 6）。CI 里用：ISCC /DAppVersion=2.0.0 /DBuildNumber=12 LitDesk.iss
+; LitDesk Windows 安装包（Inno Setup 6）。CI 里用：ISCC /DAppVersion=2.1.1 /DBuildNumber=12 LitDesk.iss
 ; 安装到当前用户目录，不需要管理员权限；和 LitDesk 1.0 互不影响，可以同时装着。
 #ifndef AppVersion
-  #define AppVersion "2.0.0"
+  #define AppVersion "2.1.1"
 #endif
 #ifndef BuildNumber
   #define BuildNumber "0"

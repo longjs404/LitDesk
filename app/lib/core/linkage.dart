@@ -1,3 +1,4 @@
+import 'package:longjs_linkhub/linkhub.dart' as shared;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -12,16 +13,12 @@ import 'util.dart';
 /// LinkHub 联动目录：LitDesk、ResearchNote、HydroSpeak、ReviewMe 在同一台电脑上交换数据。
 /// 协议见仓库 docs/LINKAGE.md。每个软件只写自己的文件夹和发给别人的收件箱条目。
 const linkAppId = 'litdesk';
-const linkAppNames = {'litdesk': 'LitDesk', 'researchnote': 'ResearchNote', 'hydrospeak': 'HydroSpeak', 'reviewme': 'ReviewMe'};
+const linkAppNames = shared.names;
 
 /// LitDesk 收件箱接受的条目。
-const litdeskAccepts = ['paper'];
+const litdeskAccepts = shared.literatureKinds;
 
-String defaultLinkHubDir() {
-  final env = Platform.environment;
-  final home = env['USERPROFILE'] ?? env['HOME'] ?? Directory.systemTemp.path;
-  return p.join(home, 'Documents', 'LinkHub');
-}
+String defaultLinkHubDir([String local = '']) => shared.directory(local);
 
 /// 带时区的本地时间：2026-12-11T12:06:00+08:00。
 String isoLocal([DateTime? t]) {
@@ -239,13 +236,7 @@ class LinkHub {
 
   File _file(String rel) => File(p.joinAll([dir, ...rel.split('/')]));
 
-  void writeJson(String rel, Object data) {
-    final f = _file(rel);
-    f.parent.createSync(recursive: true);
-    final tmp = File('${f.path}.tmp');
-    tmp.writeAsStringSync(jsonEncode(data));
-    tmp.renameSync(f.path);
-  }
+  void writeJson(String rel, Object data) => shared.writeJson(_file(rel).path, data);
 
   Map<String, dynamic>? readJson(String rel) => _readFile(_file(rel));
 
@@ -274,18 +265,7 @@ class LinkHub {
   });
 
   /// 已登记的软件：编号 → 登记内容。
-  Map<String, Map<String, dynamic>> apps() {
-    final out = <String, Map<String, dynamic>>{};
-    final d = Directory(p.join(dir, 'apps'));
-    if (!d.existsSync()) return out;
-    for (final f in d.listSync().whereType<File>()) {
-      if (!f.path.endsWith('.json')) continue;
-      final m = _readFile(f);
-      if (m == null || m['format'] != 'linkhub-app') continue;
-      out[asStr(m['app'])] = m;
-    }
-    return out;
-  }
+  Map<String, Map<String, dynamic>> apps() => shared.registered(dir);
 
   bool accepts(String app, String kind) => strList(apps()[app]?['accepts']).contains(kind);
 
