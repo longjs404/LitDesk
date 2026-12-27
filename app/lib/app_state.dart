@@ -249,7 +249,7 @@ class AppState extends ChangeNotifier {
   Timer? _timer;
 
   bool get linkageEnabled => settings.linkage['enabled'] != false;
-  String get linkHubDir => asStr(settings.linkage['dir']).trim().isEmpty ? defaultLinkHubDir() : asStr(settings.linkage['dir']).trim();
+  String get linkHubDir => defaultLinkHubDir(asStr(settings.linkage['dir']));
   LinkHub? get hub => linkageEnabled ? LinkHub(linkHubDir) : null;
 
   bool canSend(String app, String kind) {

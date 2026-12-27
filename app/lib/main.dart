@@ -1,3 +1,4 @@
+import 'package:longjs_linkhub/plans.dart' as shared;
 import 'dart:async';
 import 'dart:io';
 
@@ -62,7 +63,10 @@ class LitDeskApp extends StatelessWidget {
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: const AppShell(),
+      home: shared.PlanFrame(
+        root: context.select<AppState, String>((s) => s.linkageEnabled ? s.linkHubDir : ''),
+        child: const AppShell(),
+      ),
     );
   }
 }
