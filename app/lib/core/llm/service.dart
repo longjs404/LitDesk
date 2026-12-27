@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:longjs_linkhub/local_model.dart' as suite;
 import 'package:http/http.dart' as http;
 
 import '../secrets.dart';
@@ -36,9 +37,9 @@ class LlmService {
   Future<String> apiKey(String id) => secrets.get(_keyName(id));
   Future<void> setApiKey(String id, String key) => secrets.set(_keyName(id), key.trim());
 
-  bool get configured => settings.enabledProviders.isNotEmpty || (local?.ready ?? false);
+  bool get configured => settings.enabledProviders.isNotEmpty || (local?.ready ?? false) || suite.localEnabled;
 
-  bool get onlyLocal => settings.enabledProviders.isEmpty && (local?.ready ?? false);
+  bool get onlyLocal => settings.enabledProviders.isEmpty && ((local?.ready ?? false) || suite.localEnabled);
 
   Future<LlmClient> clientFor(ProviderConfig c) async => LlmClient(
     spec: c.spec,
@@ -77,6 +78,15 @@ class LlmService {
       } catch (e) {
         errors.add('${lm.label}：$e');
       }
+    }
+    if (suite.localEnabled) {
+      final localClient = LlmClient(
+        spec: providerById('ollama')!, label: suite.localLabel,
+        baseUrl: suite.localBase, apiKey: '', model: suite.localModel, client: client,
+      );
+      final text = await localClient.chat(system, user, temperature: settings.temperature,
+          maxTokens: settings.maxTokens, json: json ?? settings.jsonMode);
+      return LlmReply(text, suite.localLabel, suite.localModel);
     }
     throw LlmException(errors.isEmpty ? '还没有启用大模型服务商，请到设置里填写，或下载本地模型' : errors.join('\n'));
   }
