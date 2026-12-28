@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:longjs_linkhub/local_model.dart' as suite;
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:provider/provider.dart';
@@ -164,6 +165,13 @@ class _PaperDetailState extends State<PaperDetail> {
             spacing: 8,
             runSpacing: 6,
             children: [
+              OutlinedButton.icon(
+                icon: const Icon(Icons.lightbulb_outline, size: 18),
+                label: const Text('关联科研想法'),
+                onPressed: () async {
+                  await suite.openDesk('paper', paper.uid);
+                },
+              ),
               app.inBasket(paper.uid)
                   ? FilledButton.tonalIcon(onPressed: () => app.toggleBasket(paper.uid), icon: const Icon(Icons.check, size: 18), label: const Text('已在对比篮'))
                   : FilledButton.icon(onPressed: () => app.toggleBasket(paper.uid), icon: const Icon(Icons.add, size: 18), label: const Text('加入对比篮')),

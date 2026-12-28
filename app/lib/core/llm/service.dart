@@ -82,7 +82,7 @@ class LlmService {
     if (suite.localEnabled) {
       final localClient = LlmClient(
         spec: providerById('ollama')!, label: suite.localLabel,
-        baseUrl: suite.localBase, apiKey: '', model: suite.localModel, client: client,
+        baseUrl: suite.localBase, apiKey: '', model: suite.localModel, client: client ?? suite.localClient(),
       );
       final text = await localClient.chat(system, user, temperature: settings.temperature,
           maxTokens: settings.maxTokens, json: json ?? settings.jsonMode);

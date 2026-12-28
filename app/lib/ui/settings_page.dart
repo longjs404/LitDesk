@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:longjs_linkhub/model_card.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
@@ -59,6 +60,7 @@ class _SettingsPageState extends State<SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(28, 20, 28, 40),
           children: [
+            const ModelCard(),
             Text('设置', style: th.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
             // ---------------------------------------------------------- 文献库
             const SectionTitle('EndNote 文献库', padding: EdgeInsets.fromLTRB(0, 20, 0, 6)),
